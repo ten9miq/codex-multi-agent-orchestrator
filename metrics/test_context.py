@@ -22,7 +22,7 @@ def rollout_values(*, include_context: bool = True) -> list[dict]:
         {"type": "session_meta", "payload": {"id": "root-a", "source": {}}},
         {
             "type": "turn_context",
-            "payload": {"model": "gpt-5.6-luna", "effort": "medium", "multi_agent_version": "v2"},
+            "payload": {"model": "gpt-6-luna", "effort": "medium", "multi_agent_version": "v2"},
         },
         {
             "type": "event_msg",
@@ -81,8 +81,11 @@ class ContextObservabilityTests(unittest.TestCase):
     def test_explicit_root_models_map_directly_to_their_routes(self) -> None:
         cases = {
             "gpt-5.6-terra": "WORKER_TERRA",
+            "gpt-6.1-terra": "WORKER_TERRA",
             "gpt-5.6-sol": "CONTROLLER_SOL",
+            "gpt-6.2-sol": "CONTROLLER_SOL",
             "gpt-6-astra": "CONTROLLER_ASTRA",
+            "gpt-6.2-astra": "CONTROLLER_ASTRA",
         }
         for model, expected_route in cases.items():
             with self.subTest(model=model):

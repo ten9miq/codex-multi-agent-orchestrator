@@ -20,7 +20,7 @@
 
 ```mermaid
 flowchart TD
-    U["User"] --> R["Luna Medium Root Router<br/>gpt-5.6-luna / medium / V2"]
+    U["User"] --> R["Luna Medium Root Router<br/>gpt-6-luna / medium / V2"]
 
     R -->|"極小・明白"| D["DIRECT_LUNA<br/>Luna Medium"]
     R -->|"read-heavy探索"| S["SCOUT_LUNA<br/>Luna Scout / Leaf"]

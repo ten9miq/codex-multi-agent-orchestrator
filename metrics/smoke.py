@@ -14,11 +14,11 @@ from typing import Iterable
 from rollout_reader import SessionSummary, parse_session_summary, parse_ts
 
 ROLE_PROFILES = {
-    "scout": ("gpt-5.6-luna", "medium", "v2", True),
-    "worker_terra": ("gpt-5.6-terra", "high", "v2", True),
-    "controller_sol": ("gpt-5.6-sol", "medium", "v2", False),
-    "expert": ("gpt-5.6-sol", "high", "v2", True),
-    "controller_astra": ("gpt-6-astra", "high", "v2", False),
+    "scout": ("gpt-6-luna", "medium", "v2", True),
+    "worker_terra": ("gpt-6.1-terra", "high", "v2", True),
+    "controller_sol": ("gpt-6.2-sol", "medium", "v2", False),
+    "expert": ("gpt-6.2-sol", "high", "v2", True),
+    "controller_astra": ("gpt-6.2-astra", "high", "v2", False),
 }
 EXPECT_CHOICES = (
     "root",
@@ -98,7 +98,7 @@ def validate_profile(
         issues.append("turn_context が見つかりません")
 
     if is_root:
-        expected = ("gpt-5.6-luna", "medium", "v2")
+        expected = ("gpt-6-luna", "medium", "v2")
         actual = (record.model, record.reasoning_effort, record.multi_agent_version)
         labels = ("model", "effort", "multi_agent_version")
         for label, exp, got in zip(labels, expected, actual):

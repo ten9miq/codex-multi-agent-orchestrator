@@ -1,5 +1,5 @@
 {
-  "description": "現在のOpenAI API単価を基準にした参考コスト。単位は100万tokenあたりのUSD相当weight。Codex subscription creditの実消費額を表すものではない。",
+  "description": "OpenAI APIのStandard短コンテキスト単価（2026-11-24確認）を基準にした参考コスト。単位は100万tokenあたりのUSD相当weight。Codex subscription creditの実消費額を表すものではない。",
   "models": {
     "gpt-5.6-luna": {
       "input": 0.20,
@@ -23,6 +23,30 @@
       "input": 10.00,
       "cached_input": 1.00,
       "output": 50.00,
+      "reasoning": 0.0
+    },
+    "gpt-6-luna": {
+      "input": 0.10,
+      "cached_input": 0.01,
+      "output": 0.50,
+      "reasoning": 0.0
+    },
+    "gpt-6.1-terra": {
+      "input": 1.00,
+      "cached_input": 0.05,
+      "output": 5.00,
+      "reasoning": 0.0
+    },
+    "gpt-6.2-sol": {
+      "input": 2.00,
+      "cached_input": 0.10,
+      "output": 10.00,
+      "reasoning": 0.0
+    },
+    "gpt-6.2-astra": {
+      "input": 8.00,
+      "cached_input": 0.40,
+      "output": 40.00,
       "reasoning": 0.0
     }
   }

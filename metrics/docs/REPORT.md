@@ -57,7 +57,7 @@ offsetなしは実行PCのローカル時刻として解釈した後、UTCへ正
 
 ## 重み付きコスト
 
-初期状態の `cost-weights.json` は全 model が `null` なので無効です。値は100万 token あたりの任意 weight です。
+同梱の `cost-weights.json` は、2026-11-24に確認した OpenAI API の Standard 短コンテキスト単価を、100万 token あたりの参考値として使います。[OpenAI API Pricing](https://developers.openai.com/api/docs/pricing)
 
 ```json
 {

@@ -41,7 +41,7 @@ Root routing指示も`CODEX_HOME/AGENTS.md`へ適用する場合は、既存フ�
 
 ## 中心思想
 
-この構成は、通常時に`gpt-5.6-luna / medium`をRoot Routerとして使い、タスクの複雑度とリスクに応じて高価なモデルを限定的に起動します。Composerまたは依頼本文でTerra、Sol、Astra、対応roleが明示された場合は自動判定を迂回し、選択されたRoot自身または対応agentがそのRouteを直接実行します。
+この構成は、通常時に`gpt-6-luna / medium`をRoot Routerとして使い、タスクの複雑度とリスクに応じて高価なモデルを限定的に起動します。Composerまたは依頼本文でTerra、Sol、Astra、対応roleが明示された場合は自動判定を迂回し、選択されたRoot自身または対応agentがそのRouteを直接実行します。
 
 ```text
 Luna Medium Root
@@ -56,7 +56,7 @@ Luna Medium Root
 
 ```mermaid
 flowchart TD
-    U["User"] --> R["Luna Medium Root Router<br/>gpt-5.6-luna / medium / V2"]
+    U["User"] --> R["Luna Medium Root Router<br/>gpt-6-luna / medium / V2"]
 
     R -->|"極小・明白"| D["DIRECT_LUNA<br/>Luna Medium"]
     R -->|"read-heavy探索"| S["SCOUT_LUNA<br/>Luna Scout / Leaf"]
@@ -193,8 +193,8 @@ python "$env:USERPROFILE\.codex\metrics\smoke.py" `
 正常時は概ね次のようになります。
 
 ```text
-[OK] ROOT | gpt-5.6-luna / medium / v2
-└─ [OK] controller_astra | gpt-6-astra / high / v2
+[OK] ROOT | gpt-6-luna / medium / v2
+└─ [OK] controller_astra | gpt-6.2-astra / high / v2
 
 RESULT: PASS
 ```

@@ -651,8 +651,11 @@ class Turn:
             routes = [ROUTE_BY_ROLE[r] for r in self._spawn_roles if r in ROUTE_BY_ROLE and r != "expert"]
             base = {
                 "gpt-5.6-terra": "WORKER_TERRA",
+                "gpt-6.1-terra": "WORKER_TERRA",
                 "gpt-5.6-sol": "CONTROLLER_SOL",
+                "gpt-6.2-sol": "CONTROLLER_SOL",
                 "gpt-6-astra": "CONTROLLER_ASTRA",
+                "gpt-6.2-astra": "CONTROLLER_ASTRA",
             }.get(self.model, "DIRECT_LUNA")
             if base == "DIRECT_LUNA" and routes:
                 self.initial_route = routes[0]

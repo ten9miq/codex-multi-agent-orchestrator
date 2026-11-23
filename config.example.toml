@@ -1,6 +1,6 @@
 # Rootで常時使うモデル。routingと軽微なDirect処理を担当する。
 # 未指定時: Codexのmodel catalog / account default。config loaderに固定model値はない。
-model = "gpt-5.6-luna"
+model = "gpt-6-luna"
 # Rootの推論 effort。Rootを薄いRouterとして保ち、固定コストを抑える。
 # 未指定時: 選択modelのcatalog default（Lunaのcatalog defaultはmedium）。
 model_reasoning_effort = "medium"
@@ -54,7 +54,7 @@ max_wait_timeout_ms = 1500000
 [agents]
 # agent_typeを省略したgeneric spawnのfallback model。named roleは各sectionで上書きする。
 # 未指定時: spawn元のparent modelを継承（config fieldは未設定）。
-default_subagent_model = "gpt-5.6-luna"
+default_subagent_model = "gpt-6-luna"
 # generic spawnのfallback reasoning effort。
 # 未指定時: spawn元のparent effortを継承（config fieldは未設定）。
 default_subagent_reasoning_effort = "medium"

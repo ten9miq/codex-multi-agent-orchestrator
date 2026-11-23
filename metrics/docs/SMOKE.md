@@ -30,7 +30,7 @@ agentは起動しないでください。ファイル変更、実装、詳細調
 python "$env:USERPROFILE\.codex\metrics\smoke.py" --since $SmokeStart.ToString("o") --expect root
 ```
 
-期待: `ROOT` は `gpt-5.6-luna / medium / v2`。
+期待: `ROOT` は `gpt-6-luna / medium / v2`。
 
 ### Luna Scout
 
@@ -70,8 +70,8 @@ python "$env:USERPROFILE\.codex\metrics\smoke.py" --since $SmokeStart.ToString("
 期待:
 
 ```text
-ROOT                gpt-5.6-luna  medium  v2
-└─ worker_terra     gpt-5.6-terra high    v2
+ROOT                gpt-6-luna    medium  v2
+└─ worker_terra     gpt-6.1-terra high    v2
 ```
 
 ### Sol Controller
@@ -114,9 +114,9 @@ Codex Multi-Agent Smoke Test
 rollout数    : 3
 期待配線      : controller_sol_scout
 
-[OK] ROOT | gpt-5.6-luna / medium / v2
-└─ [OK] controller_sol | gpt-5.6-sol / medium / v2
-   └─ [OK] scout | gpt-5.6-luna / medium / v2
+[OK] ROOT | gpt-6-luna / medium / v2
+└─ [OK] controller_sol | gpt-6.2-sol / medium / v2
+   └─ [OK] scout | gpt-6-luna / medium / v2
 
 RESULT: PASS
 実効model / effort / Multi-Agent runtime / role配線は期待値と一致しています。
@@ -153,8 +153,8 @@ python "$env:USERPROFILE\.codex\metrics\smoke.py" `
 期待:
 
 ```text
-[OK] ROOT | gpt-5.6-luna / medium / v2
-└─ [OK] controller_astra | gpt-6-astra / high / v2
+[OK] ROOT | gpt-6-luna / medium / v2
+└─ [OK] controller_astra | gpt-6.2-astra / high / v2
 
 RESULT: PASS
 ```

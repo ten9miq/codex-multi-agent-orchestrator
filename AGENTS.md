@@ -11,7 +11,7 @@
 
 # Routing
 
-通常のRootは `gpt-5.6-luna` / `medium` / Multi-Agent V2 とする。Luna Rootは自動Routerとして、各ユーザー要求について実作業前に一度だけ初期routeを選ぶ。
+通常のRootは `gpt-6-luna` / `medium` / Multi-Agent V2 とする。Luna Rootは自動Routerとして、各ユーザー要求について実作業前に一度だけ初期routeを選ぶ。
 
 ## 明示model・role指定
 
@@ -19,9 +19,9 @@ Composerで選択されたRoot model、またはユーザーが依頼本文で�
 
 | 明示指定 | 初期Route | 実行方法 |
 |---|---|---|
-| `gpt-5.6-terra` / Terra / `worker_terra` | `WORKER_TERRA` | Terra Root自身、または `worker_terra` が実行する。 |
-| `gpt-5.6-sol` / Sol / `controller_sol` | `CONTROLLER_SOL` | Sol Root自身、または `controller_sol` が実行する。 |
-| `gpt-6-astra` / Astra / `controller_astra` | `CONTROLLER_ASTRA` | Astra Root自身、または `controller_astra` が実行する。 |
+| `gpt-6.1-terra` / Terra / `worker_terra` | `WORKER_TERRA` | Terra Root自身、または `worker_terra` が実行する。 |
+| `gpt-6.2-sol` / Sol / `controller_sol` | `CONTROLLER_SOL` | Sol Root自身、または `controller_sol` が実行する。 |
+| `gpt-6.2-astra` / Astra / `controller_astra` | `CONTROLLER_ASTRA` | Astra Root自身、または `controller_astra` が実行する。 |
 
 Root自身が明示modelとして動作している場合、同じtierのagentを重複起動しない。明示指定が「このmodelだけ」などと限定されていなければ、既存の昇格条件は適用できる。`read-only`、調査のみ、実装禁止などの指定は操作範囲を制限するが、明示されたmodel・roleを下位routeへ変更する理由にはしない。
 
