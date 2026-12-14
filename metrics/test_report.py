@@ -13,6 +13,17 @@ import report
 
 
 class ReportTests(unittest.TestCase):
+    def test_astra_and_sol_estimates(self):
+        for name, totals in (("cost-weights.json", (48.4, 12.1)),
+                             ("codex-credit-rates.json", (1210, 302.5))):
+            weights = report.load_weights(Path(__file__).with_name(name))
+            for model, total in zip(("gpt-6.3-astra", "gpt-6.2-sol"), totals):
+                row = dict(model=model, input_tokens=2000000, cached_input_tokens=1000000,
+                           output_tokens=1000000, reasoning_tokens=123456, service_tier="standard")
+                self.assertAlmostEqual(report.weighted_cost(row, weights), total)
+                row["service_tier"] = "UNKNOWN"
+                self.assertIsNone(report.weighted_cost(row, weights))
+
     def test_datetime_argument_normalizes_offsets_and_accepts_requested_formats(self) -> None:
         self.assertEqual(
             report.parse_datetime_argument("2026-01-02T03:04:05+09:00"),

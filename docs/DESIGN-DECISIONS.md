@@ -1,4 +1,16 @@
-# Design Decisions
+# 設計判断
+
+## 2026-12-14　難しい独立実装をWorker Astraに移行
+
+複雑な実装の品質を優先し、worker_sol を worker_astra（GPT-6.3 Astra / high / Standard）に置き換えました。通常の独立実装はWorker Luna、読み取り専用のレビューはExpertが担当します。旧Worker Solは過去のログ解析と移行処理でのみ扱います。
+
+## 2026-12-14　Astraが直接担当する構成
+
+分類・引き継ぎの重複を減らすため、自動振り分けと段階的な昇格を廃止しました。独立性や並列化に効果がある場合に限り4役へ委譲します。重要なレビューではAstra XHighに新しい文脈で反例やリスクの検証を依頼します。通常の依頼に二重レビューを課しません。
+
+Root、Worker Astra、ExpertにはStandardを指定します。ScoutとWorker Lunaには将来の個別指定に備えてFastの指定を残します。現行の子エージェントはRootの速度設定を継承するため、個別の指定が適用されたとはみなしません。
+
+以下は変更前の記録です。現在の動作は[構成図](ARCHITECTURE.md)を参照してください。
 
 ## 2026-10-03: allStandard baseline
 

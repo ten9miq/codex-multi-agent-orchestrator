@@ -10,8 +10,8 @@ from pathlib import Path
 
 from rollout_reader import Turn, parse_rollout_turns, parse_ts
 
-# service_tierを既存rolloutから再解析して公開する。
-VERSION = 9
+# 役割のモデル別識別とツール宣言の除外を既存rolloutにも反映する。
+VERSION = 10
 
 
 def attach_root_tasks(turns: list[Turn]) -> None:

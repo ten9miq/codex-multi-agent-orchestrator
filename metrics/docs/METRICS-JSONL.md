@@ -1,5 +1,7 @@
 # `routing-metrics.jsonl`
 
+子の短縮報告は状態、検証、再試行、根拠と結果本文を残します。expert は実効モデルを使って新しい EXPERT_ASTRA と旧 EXPERT_SOL を区別し、過去の明示的な ROUTER_ROUTE も読み取ります。根拠がない場合は UNKNOWN です。新しい worker_astra は WORKER_ASTRA として記録します。旧 worker_sol の WORKER_SOL と旧Controllerの識別子は履歴解析用に維持します。
+
 1行が1 turn の machine-readable JSON です。field 名は将来の集計・互換性のため英語のまま固定します。
 
 | field | 内容 |
@@ -9,7 +11,7 @@
 | `root_thread_id` / `root_turn_id` | 帰属する Root thread / Root turn |
 | `turn_id` | turn ID |
 | `is_root` | Root か |
-| `agent_role` | `scout` / `worker_luna` / `worker_sol` 等の role |
+| `agent_role` | `scout` / `worker_luna` / `worker_astra` 等の role |
 | `route` / `initial_route` / `final_route` / `effective_route` | 互換用の最終 Route / 最初の Route / 最終 Route / レポートで用いる実効 Route。`effective_route` は `final_route` の後方互換 alias。 |
 | `first_spawn_role` | 当該turnのrolloutで最初に観測した、既知のnamed `spawn_agent.agent_type`。該当なしは`null`。実行の観測値であり、Rootが選択したRouteや初期意図の証拠には使わない。 |
 | `model` / `reasoning_effort` / `service_tier` / `multi_agent_version` | 実効 model、effort、速度（`fast` / `standard` / `UNKNOWN`）、V1/V2。`priority` は `fast` に正規化し、欠損は推測しない。 |

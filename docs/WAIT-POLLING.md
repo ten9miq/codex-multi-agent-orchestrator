@@ -16,7 +16,7 @@ Multi-Agentのchild完了を待つ処理で、短いtimeoutが繰り返される
 | `default_wait_timeout_ms` | `1200000` | 20分 | `30000` ms（30秒） | timeout未指定時のwait時間 |
 | `max_wait_timeout_ms` | `1500000` | 25分 | `3600000` ms（60分） | 指定可能な最大wait時間 |
 
-既定値を無条件に長くすることが目的ではありません。長時間実行されるchildを待つ通常のController処理で、30秒ごとの再サンプリングを減らすための設定です。
+既定値を無条件に長くすることが目的ではありません。長時間実行されるchildを待つ通常のRoot処理で、30秒ごとの再サンプリングを減らすための設定です。
 
 ## なぜ20分なのか
 
@@ -76,7 +76,7 @@ wait tokenが減っても完遂率が低下したり、異常検知が遅くな�
 - child完了の検知遅延が実用上問題になる
 - timeout到達後の再試行が増える
 - task durationだけが増え、完遂率が改善しない
-- Controllerがwait中にユーザー入力へ応答できない
+- Rootがwait中にユーザー入力へ応答できない
 
 rollback時は、既定値または計測した適切な値へ戻します。変更前後の値、対象task、Metrics結果、rollback理由をCHANGELOGまたは設計判断文書へ残します。
 

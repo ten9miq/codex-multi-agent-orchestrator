@@ -22,7 +22,7 @@ def rollout_values(*, include_context: bool = True) -> list[dict]:
         {"type": "session_meta", "payload": {"id": "root-a", "source": {}}},
         {
             "type": "turn_context",
-            "payload": {"model": "gpt-6-luna", "effort": "medium", "multi_agent_version": "v2", "service_tier": "priority"},
+            "payload": {"model": "gpt-6.3-astra", "effort": "high", "multi_agent_version": "v2", "service_tier": "default"},
         },
         {
             "type": "event_msg",
@@ -83,8 +83,12 @@ class ContextObservabilityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "rollout-tier.jsonl"
             write_rollout(path, values)
+            self.assertEqual(parse_session_summary(path).service_tier, "standard")
+            self.assertEqual(parse_rollout_turns(path)[0].service_tier, "standard")
+            self.assertEqual(smoke.validate_profile(parse_session_summary(path), is_root=True, depth=0, child_count=0), [])
+            values[1]["payload"]["service_tier"] = "priority"
+            write_rollout(path, values)
             self.assertEqual(parse_session_summary(path).service_tier, "fast")
-            self.assertEqual(parse_rollout_turns(path)[0].service_tier, "fast")
             self.assertTrue(any("service_tier" in issue for issue in smoke.validate_profile(
                 parse_session_summary(path), is_root=True, depth=0, child_count=0)))
             values[1]["payload"].pop("service_tier")
@@ -95,15 +99,61 @@ class ContextObservabilityTests(unittest.TestCase):
 
     def test_child_profiles_compare_their_own_speed(self) -> None:
         from rollout_reader import SessionSummary
-        for role, (model, effort, mav, tier, _) in smoke.ROLE_PROFILES.items():
+        for role, (model, effort, mav, tier) in smoke.ROLE_PROFILES.items():
             record = SessionSummary(path="fixture", session_id=role, agent_role=role,
                                     is_child=True, model=model, reasoning_effort=effort,
-                                    multi_agent_version=mav, service_tier=tier,
+                                    multi_agent_version=mav, service_tier=tier, sandbox_mode="read-only",
                                     turn_context_count=1)
             self.assertEqual(smoke.validate_profile(record, is_root=False, depth=1, child_count=0), [])
             record.service_tier = "fast" if tier == "standard" else "standard"
             self.assertTrue(any("service_tier" in issue for issue in smoke.validate_profile(
                 record, is_root=False, depth=1, child_count=0)))
+
+    def test_old_and_new_child_logs(self):
+        for role, model, route, explicit in [
+            ("worker_astra", "gpt-6.3-astra", "WORKER_ASTRA", False),
+            ("worker_sol", "gpt-6.2-sol", "WORKER_SOL", False),
+            ("expert", "gpt-6.3-astra", "EXPERT_ASTRA", False),
+            ("expert", "gpt-6.2-sol", "EXPERT_SOL", False),
+            ("expert", "", "EXPERT_SOL", True),
+            ("expert", "", "UNKNOWN", False),
+            ("controller_sol", "gpt-6.2-sol", "CONTROLLER_SOL", True),
+            ("controller_astra", "gpt-6.2-astra", "CONTROLLER_ASTRA", True),
+        ]:
+            with self.subTest(role=role, model=model, explicit=explicit), tempfile.TemporaryDirectory() as temp:
+                path = Path(temp) / "rollout-child.jsonl"
+                values = rollout_values(include_context=False)
+                values[0]["payload"]["source"] = {"subagent": {"thread_spawn": {
+                    "parent_thread_id": "parent", "agent_role": role}}}
+                values[1]["payload"]["model"] = model
+                text = (f"ROUTER_ROUTE: {route}\n" if explicit else "") + (
+                    "ROUTER_STATUS: COMPLETE\nROUTER_VERIFY: PASS\nROUTER_RETRY: 1\n"
+                    "VERIFICATION_EVIDENCE: tests passed\nUSER_RESULT_BEGIN\nresult\nUSER_RESULT_END")
+                values.insert(-1, assistant_message(text))
+                write_rollout(path, values)
+                turn = parse_rollout_turns(path)[0]
+                self.assertEqual((turn.initial_route, turn.final_route), (route, route))
+                self.assertEqual((turn.status, turn.verification, turn.retry_count, turn.user_result_chars),
+                                 ("COMPLETE", "PASS", 1, 6))
+
+    def test_optional_children_and_forbidden_nesting(self):
+        from rollout_reader import SessionSummary
+        root = SessionSummary("file", "root")
+        def child(role):
+            return SessionSummary("file", role, agent_role=role, is_child=True)
+        for role in smoke.ROLE_PROFILES:
+            self.assertFalse(smoke.shape_issues(role, [root], {"root": [child(role)]}))
+        agents = [child("worker_astra"), child("worker_luna")]
+        for pair in (agents, agents[::-1]):
+            self.assertFalse(smoke.shape_issues("workers", [root], {"root": pair}))
+        self.assertTrue(smoke.shape_issues("workers", [root], {"root": [child("worker_luna"), child("worker_sol")]}))
+        self.assertTrue(smoke.shape_issues("root", [root], {"root": agents}))
+        self.assertTrue(smoke.validate_profile(child("controller_sol"), is_root=False, depth=1, child_count=0))
+        expert = child("expert")
+        expert.model, expert.reasoning_effort, expert.multi_agent_version, expert.service_tier = smoke.ROLE_PROFILES["expert"]
+        expert.turn_context_count = 1
+        self.assertTrue(smoke.validate_profile(expert, is_root=False, depth=1, child_count=1))
+        self.assertTrue(smoke.validate_profile(expert, is_root=False, depth=2, child_count=0))
 
     def test_root_model_alone_does_not_prove_a_route(self) -> None:
         for model in ("gpt-5.6-terra", "gpt-5.6-sol", "gpt-6-sol", "gpt-6-astra", "gpt-6-luna"):
@@ -180,9 +230,7 @@ class ContextObservabilityTests(unittest.TestCase):
     def test_missing_context_is_nonfatal_even_with_expect(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             sessions = Path(temp)
-            values = rollout_values(include_context=False)
-            values[1]["payload"]["service_tier"] = "default"
-            write_rollout(sessions / "rollout-context.jsonl", values)
+            write_rollout(sessions / "rollout-context.jsonl", rollout_values(include_context=False))
             output = io.StringIO()
             argv = sys.argv
             try:
@@ -274,7 +322,33 @@ class ContextObservabilityTests(unittest.TestCase):
         self.assertEqual(turn.final_route, "UNKNOWN")
         self.assertIsNone(turn.route_source)
 
-    def test_gpt6_luna_without_tools_has_unobserved_route(self) -> None:
+    def test_tool_declarations_are_not_calls(self):
+        values = rollout_values()
+        values.insert(3, {"type": "response_item", "payload": {"type": "additional_tools",
+                       "tools": [{"name": name, "type": "function", "parameters": {}}
+                                 for name in ("spawn_agent", "wait_agent", "list_agents")]}})
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "rollout-catalog.jsonl"
+            write_rollout(path, values)
+            turn = parse_rollout_turns(path)[0]
+            self.assertEqual((turn.subagent_count, turn.wait_tool_calls), (0, 0))
+
+    def test_expert_requires_observed_read_only_sandbox(self):
+        values = rollout_values()
+        values[0]["payload"]["source"] = {"subagent": {"thread_spawn": {
+            "parent_thread_id": "parent", "agent_role": "expert"}}}
+        values[1]["payload"]["effort"] = "xhigh"
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "rollout-sandbox.jsonl"
+            for mode in (None, "read-only", "workspace-write"):
+                if mode:
+                    values[1]["payload"]["sandbox_policy"] = {"type": mode}
+                write_rollout(path, values)
+                issues = smoke.validate_profile(parse_session_summary(path), is_root=False,
+                                                depth=1, child_count=0)
+                self.assertEqual(bool(issues), mode != "read-only")
+
+    def test_root_without_tools_has_unobserved_route(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "rollout-direct.jsonl"
             write_rollout(path, rollout_values(include_context=False))
@@ -287,7 +361,7 @@ class ContextObservabilityTests(unittest.TestCase):
         values.insert(3, {
             "type": "response_item",
             "payload": {"type": "function_call", "name": "spawn_agent",
-                        "call_id": "spawn-1", "arguments": json.dumps({"agent_type": "worker_sol"})},
+                        "call_id": "spawn-1", "arguments": json.dumps({"agent_type": "worker_astra"})},
         })
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "rollout-spawn.jsonl"
@@ -295,7 +369,7 @@ class ContextObservabilityTests(unittest.TestCase):
             turn = parse_rollout_turns(path)[0]
 
         self.assertEqual(turn.subagent_count, 1)
-        self.assertEqual(turn.first_spawn_role, "worker_sol")
+        self.assertEqual(turn.first_spawn_role, "worker_astra")
         self.assertEqual(turn.initial_route, "UNKNOWN")
         self.assertEqual(turn.final_route, "UNKNOWN")
         self.assertIsNone(turn.initial_route_source)
@@ -317,7 +391,7 @@ class ContextObservabilityTests(unittest.TestCase):
             {
                 "type": "response_item",
                 "payload": {"type": "function_call", "name": "spawn_agent",
-                            "call_id": "spawn-known-2", "arguments": json.dumps({"agent_type": "worker_sol"})},
+                            "call_id": "spawn-known-2", "arguments": json.dumps({"agent_type": "worker_astra"})},
             },
         ]
         with tempfile.TemporaryDirectory() as temp:

@@ -28,6 +28,8 @@ python "$env:USERPROFILE\.codex\metrics\collect.py" `
 
 ## キャッシュ
 
+バージョン10はツール定義の誤集計を解消し、Expertの新旧モデルを識別します。初回収集時に旧キャッシュを再解析します。
+
 出力先と同じディレクトリの `state.json` に、rollout ファイルごとの size と mtime、および解析済み turn を保存します。signature が不変の rollout は再解析せず cache から復元します。変更済み・新規 rollout は再解析し、消えた rollout の cache は除去します。state の version が合わない、または読めない場合は安全に全体を再解析します。
 
 出力は毎回 `routing-metrics.jsonl` を再構築し、JSONL は UTF-8/LF で書きます。解析中の JSONL の末尾不完全行は無視され、次回の収集で再取得されます。
