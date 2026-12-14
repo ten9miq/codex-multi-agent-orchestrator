@@ -48,7 +48,7 @@ offsetなしは実行PCのローカル時刻として解釈した後、UTCへ正
 | 品質 / 手戻り分類 / 検証結果 | `完了率` は Root の `status=COMPLETE`、`初回完遂率` は `first_pass_success`。`rework_class` は次Root turnのcueを `NONE` / `USER_FOLLOWUP` / `MODEL_CORRECTION` / `UNKNOWN` に分類し、Root turn別と会話内（Root thread/session）で表示する。`possible_immediate_rework` は旧heuristicとして併記する。検証結果は全Rootと初期Route別に `PASS` / `FAIL` / `NOT_RUN` / `UNKNOWN` を欠損と区別して表示する。 |
 | 完了状態・検証の観測範囲と出所 | `status_source`を`assistant_message`、`task_complete.last_agent_message`、通常完了の`completion_event`、`UNKNOWN`別に表示する。`verification_source`を持つRoot数をcoverageとして示し、`FAIL / coverage`の既知内FAIL率と`FAIL / 全Root turn`の全Root FAIL率を別表示する。完了eventは`verification`を補完せず、旧Metricsまたはprotocolなしは`UNKNOWN`である。 |
 | Agent返却結果サイズ | assistant 結果と `USER_RESULT` の推定 token（文字数÷4）の平均・中央値・P90・最大。`USER_RESULT` がない既存 rollout は0。 |
-| 昇格 | `Luna Worker → Sol` は初期 Route が `WORKER_LUNA` の Root のうち `escalation_count >= 1`、`Sol Worker → Controller` は初期 Route が `WORKER_SOL` で最終 Route が `CONTROLLER_SOL`、`Sol Controller → Astra` は初期 Route が `CONTROLLER_SOL` で最終 Route が `CONTROLLER_ASTRA`。全Rootの昇格率と `initial_route → effective_route` の遷移件数も表示する。 |
+| 昇格（旧構成の履歴用） | `Luna Worker → Sol` は初期 Route が `WORKER_LUNA` の Root のうち `escalation_count >= 1`、`Sol Worker → Controller` は初期 Route が `WORKER_SOL` で最終 Route が `CONTROLLER_SOL`、`Sol Controller → Astra` は初期 Route が `CONTROLLER_SOL` で最終 Route が `CONTROLLER_ASTRA`。全Rootの昇格率と `initial_route → effective_route` の遷移件数も表示する。 |
 | モデル別使用量 | 実効 model ごとの turn 数、input、cached input、output、reasoning、total token。total の多い順。 |
 | Auto Review | `codex-auto-review` のturn、token内訳、cached比率、全tokenに占める比率、weight設定時のcostを通常のRouting taskと分けて表示する。 |
 | Context peak | turnごとの `last_token_usage` から得たcontext peakをmodel別に表示する。累積input tokenやtask total tokenとは別指標。 |
@@ -58,6 +58,15 @@ offsetなしは実行PCのローカル時刻として解釈した後、UTCへ正
 | API USD換算 / Codex追加クレジット換算 | それぞれの単価ファイルから別々に推計する。追加クレジット換算はプラン内利用枠の減少量ではない。 |
 
 ## 重み付きコスト
+
+2026-12-14 に [API料金](https://developers.openai.com/api/docs/pricing) と [購入クレジット](https://learn.chatgpt.com/docs/pricing#token-rates) を照合しました。追加した単価はStandardの100万トークンあたり、入力・キャッシュ済み入力・出力の順です。
+
+| モデル | API短文脈（USD） | 追加クレジット |
+|---|---|---|
+| GPT-6.3 Astra | 8 / 0.40 / 40 | 200 / 10 / 1,000 |
+| GPT-6.2 Sol | 2 / 0.10 / 10 | 50 / 2.5 / 250 |
+
+旧モデルは履歴比較のため従来の単価を保持します。いずれの値もプラン内の利用可能件数には換算しません。
 
 現在の `cost-weights.json` はAPI Standard短文脈のUSD単価、`codex-credit-rates.json` はCodex Standard速度の追加クレジット単価です。各ファイルに確認日と出典を付けています。観測された`service_tier`が`fast`なら両推計を2倍し、`standard`なら基準単価を使用します。欠損・未知のtierを持つ旧Metricsは算定対象外です。reasoning tokenはoutput tokenに含まれるため重複加算しません。以下は旧構成の相対weightの例であり、現在の設定値ではありません。
 

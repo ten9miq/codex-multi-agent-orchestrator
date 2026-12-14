@@ -1,203 +1,49 @@
-# Codex Multi-Agent Orchestrator
+# Codex のエージェント設定
 
-Codex Multi-Agent V2 の公開可能な設定、agent role、Metricsを管理するリポジトリです。
+GPT-6.3 Astra が通常の調査・実装・検証を直接担当します。独立した調査や並列実装、重要なレビューを任せる場合だけ、専門役を呼び出します。
 
-## 安全な設定分離
+| 担当 | モデル | 推論強度 | 速度 | 対象 |
+|---|---|---|---|---|
+| Root | GPT-6.3 Astra | high | Standard | 依頼全体と最終判断 |
+| scout | GPT-6 Luna | medium | Fast | 読み取り専用の探索 |
+| worker_luna | GPT-6 Luna | high | Fast | 範囲が明確な実装 |
+| worker_astra | GPT-6.3 Astra | high | Standard | 難しい独立実装 |
+| expert | GPT-6.3 Astra | xhigh | Standard | 読み取り専用の独立レビュー・原因分析 |
 
-公開リポジトリには端末固有の `config.toml` を保存しません。利用時は
-`config.example.toml` をテンプレートとして `CODEX_HOME/config.toml` に適用します。
+## 読み取り専用での利用
 
-```powershell
-.\scripts\install.ps1
-```
+ScoutとExpertには変更を禁止しています。[Codexの権限仕様](https://learn.chatgpt.com/docs/agent-configuration/subagents#approvals-and-sandbox-controls)により、子は親の実効権限を継承します。書き込みを技術的に禁止する場合は、親も読み取り専用で起動します。例として `codex exec --sandbox read-only "expert で指定した差分をレビューしてください"` が使えます。書き込み可能な親の下では子の指示による制約です。
 
-既存の `config.toml` は日時付きバックアップを作成し、公開テンプレートが管理するキー・sectionだけを更新します。`notify`、MCP、trusted projectなど、管理対象外の既存設定は保持します。
+## 導入と更新
 
-適用前に確認する場合:
-
-```powershell
-.\scripts\install.ps1 -WhatIf
-```
-
-Root routing指示も`CODEX_HOME/AGENTS.md`へ適用する場合は、既存ファイルを日時付きでバックアップしたうえで明示的に指定します。
+Windows の PowerShell 7 でリポジトリのルートから実行します。既存の個別設定を事前に確認し、特に個人用の `AGENTS.md` を変更している場合は必要な指示を残してください。
 
 ```powershell
-.\scripts\install.ps1 -InstallRootInstructions -WhatIf
-.\scripts\install.ps1 -InstallRootInstructions
+$homeDir = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
+$save = Join-Path $homeDir ("backups/agent-config-" + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
+New-Item -ItemType Directory -Path $save | Out-Null
+foreach ($name in 'config.toml','AGENTS.md','agents','metrics') {
+    $item = Join-Path $homeDir $name
+    if (Test-Path -LiteralPath $item) { Copy-Item -LiteralPath $item -Destination $save -Recurse }
+}
+.\scripts\install.ps1 -CodexHome $homeDir -InstallRootInstructions -WhatIf
+.\scripts\install.ps1 -CodexHome $homeDir -InstallRootInstructions
 ```
 
-`-InstallRootInstructions`を省略した場合、既存の`CODEX_HOME/AGENTS.md`は変更しません。
+- `-WhatIf` は書込みを行いません。`-InstallRootInstructions` を省略すると既存のRoot指示が残ります。旧ルーティングから移行する場合は指定してください。
+- テンプレートのモデル・推論強度・速度・コンテキスト長・応答スタイルと、管理対象の機能・役割を反映します。通知、MCP、信頼済みプロジェクト、他の役割や独自機能は保持します。旧Controller 2種、Worker Terra、Worker Solの定義はバックアップに移します。
+- ローカルの設定、認証情報、セッション、集計データは配布しません。既存の `state.json` と `routing-metrics.jsonl` は更新時にも保持します。
+- 新しいセッションで[動作確認](metrics/docs/SMOKE.md)を行います。既存の会話には以前の指示や役割が残る場合があります。
 
-個人パス、MCP接続、通知コマンド、trusted project、session、認証情報は公開設定から除外しています。
+## 検証と復元
 
-## 含まれるもの
-
-- `agents/`: Scout、Worker、Controller、Expertのrole設定
-- `metrics/`: rollout解析、smoke test、context/返却結果サイズ観測
-- `config.example.toml`: 端末非依存の公開テンプレート
-
-`model_auto_compact_token_limit` は意図的に設定していません。Rootと子agentの実測後に判断します。
-
-## 中心思想
-
-Rootは `gpt-6-luna / medium / Fast` の薄いRouterです。会話内で確実に完結する単純な処理だけをDirectで行い、調査・判断・ファイル操作・実装・検証が必要な通常依頼は `gpt-6.1-sol / high / Standard` のControllerへ渡します。
-
-```text
-Luna Medium / Fast Root
-  ├─ DIRECT_LUNA       会話内だけで完結する単純処理
-  ├─ CONTROLLER_SOL    調査・判断・実装・検証の通常主担当
-  │    └─ 必要な場合だけScout / Worker / Expert
-  └─ CONTROLLER_ASTRA  例外的な高失敗コストの判断
-```
-
-Controllerは通常、自分で完遂します。Workerを必ず挟む構成にはせず、独立した作業を切り出す利益がある場合だけLeafを起動します。Rootは主担当のユーザー向け最終回答を受け取り、専門的な再分析を行いません。Composer・依頼本文の明示model/role指定を優先し、適合するRootがいる場合は同じ役割を重複起動しません。
-
-| 担当 | Model | Effort | 速度 |
-|---|---|---|---|
-| Root Router | GPT-6 Luna | medium | Fast |
-| Scout | GPT-6 Luna | medium | Fast |
-| Luna Worker | GPT-6 Luna | high | Fast |
-| Sol Controller / Worker | GPT-6.1 Sol | high | Standard |
-| Expert | GPT-6.1 Sol | xhigh | Standard |
-| Astra Controller | GPT-6 Astra | high | Standard |
-
-Root・Scout・Workerを含むLuna系をFastにし、Sol系とAstraのroleは `service_tier = "default"` を明示します。速度を省略してRootのFastを継承しないようにします。`fast`はリクエストの`priority`に対応します。設定の根拠は[公式Subagentsガイド](https://learn.chatgpt.com/docs/agent-configuration/subagents)と[設定リファレンス](https://learn.chatgpt.com/docs/config-file/config-reference)です。実環境でのtierの適用は新規sessionで別途確認します。
-
-## Routing判定表
-
-| 依頼の状態 | 自動初期Route | 例 |
-|---|---|---|
-| 会話内だけで確実に完結し、ツール・事実確認・内容判断が不要 | `DIRECT_LUNA` | 単純な翻訳、短縮、形式変換、完全指定された文章修正 |
-| 調査・判断・ファイル操作・実装・検証が必要、または必要性が不明 | `CONTROLLER_SOL` | 設定探索、ログ列挙、ファイルの誤字修正、原因分析、実装 |
-| 明確な最難関の高失敗コスト問題、またはSolからの必要な昇格 | `CONTROLLER_ASTRA` | Solで重要な不確実性が残る問題 |
-
-Scout/Workerは明示role指定、またはController配下のLeafで使います。通常依頼のRoot初期Routeには使いません。Directの条件は小規模であることやagent起動コストを理由に緩めません。詳細とcanonical sourceは[`AGENTS.md`](AGENTS.md)です。
-
-## Contextと結果の扱い
-
-子agentには原則`fork_turns = "none"`を使い、Rootの長い履歴を複製しません。代わりに次のtask packetを渡します。
-
-```text
-Objective
-Known facts / evidence
-Unknowns
-Scope
-Allowed
-Forbidden
-Acceptance criteria
-Verification
-Authorization
-Escalation
-```
-
-`AGENTS.md`をrouting・delegation・出力契約のcanonical sourceとします。`agents/*.toml`はrole固有の実行境界と固定route/statusを定義し、判定規則を重複して別解釈しません。将来、下位directoryに別の`AGENTS.md`またはrole契約を追加する場合は、canonical sourceへの参照、優先順位、差分理由を同じ変更で文書化します。
-
-Root contextは全agentの作業履歴ではなく、routing stateとdistilled knowledgeを保持する場所です。ControllerはLeafのraw outputをそのままRootへ転送せず、必要な知識へ圧縮します。
-
-`model_context_window = 872000`はheadroomを持たせる設定です。一方、`model_auto_compact_token_limit`はglobal設定せず、Rootと子agentの実測後に判断します。
-
-Context関連の用語は次の意味です。
-
-| 用語 | 日本語での意味 | 値 |
-|---|---|---:|
-| `catalog.context_window`（モデルの標準値） | config未指定時のcatalog基準値 | 272000 |
-| `catalog.max_context_window`（configで指定できる上限） | modelごとに許可された最大値 | 872000 |
-| `model_context_window`（config.tomlの指定値） | この構成が実際に指定するwindow | 872000 |
-
-## Metricsの役割
-
-MetricsのSource of Truthは、モデルの自己申告ではなく次のrollout JSONLです。
-
-```text
-%USERPROFILE%\\.codex\\sessions\\**\\rollout-*.jsonl
-```
-
-- `smoke.py`: 配線、実効model/effort/V2、context観測
-- `collect.py`: rolloutからturn単位Metricsを生成
-- `report.py`: 期間集計、完遂率、昇格率、token、API USD換算とCodex追加クレジット換算の参考値を表示
-- `timeline.py`: session → turn → agentの時系列表示
-
-Metricsは設定を自動変更しません。変更前後、token cost、完遂率、rollback条件を記録し、人間が判断します。
-追加クレジット換算はプラン内利用枠の減少量を表しません。自然言語でのRoute判定とSol Workerのeffort比較は[Routing回帰確認](metrics/docs/ROUTING-EVAL.md)に記載します。
-
-## Smoke Testの基本
-
-静的検証は `python -m unittest discover -s scripts -p "test_*.py"` と `python -m unittest discover -s metrics -p "test_*.py"` で実行します。TOMLとinstallerの検証や合成rolloutのPASSを、実際のモデル・速度・自動routingの成功として扱いません。
-
-設定変更後はCodexを完全終了して再起動し、新規sessionで確認します。
+Python 3.11 以降と PowerShell 7 を使います。導入テストは一時ディレクトリで実行します。
 
 ```powershell
-$SmokeStart = Get-Date
-# ここでCodex上のSmoke Testを実行
-python "$env:USERPROFILE\\.codex\\metrics\\smoke.py" `
-  --since $SmokeStart.ToString("o") `
-  --expect controller_sol_scout `
-  --context `
-  --table
+python -B -m unittest discover -s scripts
+python -B -m unittest discover -s metrics
 ```
 
-配線Smoke Testと、agent名を指定しない自動Routing Testは別の検証です。Smoke Testは指定したrole/model/階層が実効化されるかだけを確認し、判断品質を証明しません。自動Routing Testは固定のケース表に対するroute選択と、under-routing/over-routingの評価を確認します。Astraは高コストのため、初回から常用しません。ケースと手順は[`metrics/docs/SMOKE.md`](metrics/docs/SMOKE.md)を参照してください。
+元に戻す場合はCodexの作業を止め、上の `$save` から `config.toml`、`AGENTS.md`、`agents` の定義と `metrics` のプログラム・資料を元の場所に戻します。移行後に増えた集計データは上書きしません。再起動後に新しいセッションで確認します。
 
-### Astraの配線Smoke Test
-
-Astraは高価なため、Astra Controllerが起動することだけを最小コストで確認します。AstraからScout、Worker、Expertをspawnさせません。
-
-Codexで次のpromptを実行します。
-
-```text
-Multi-Agent Smoke Testです。
-
-Rootは必ず controller_astra agent を1体だけ起動してください。
-Root自身ではタスクを処理しないでください。
-
-controller_astra は他のagentを起動せず、read-onlyでこのrepositoryのトップレベル構成を簡単に確認してください。
-ファイルの変更、実装、詳細調査は不要です。
-
-確認が完了したら、controller_astra は次の文字列を含めてRootへ結果を返してください。
-
-ASTRA_SMOKE_OK
-
-Rootはcontroller_astraの結果をそのまま簡潔にまとめてください。
-
-不要なagentは起動しないでください。
-```
-
-実行直前に開始時刻を保存します。
-
-```powershell
-$SmokeStart = Get-Date
-```
-
-Codexでpromptを実行した後、次を実行します。
-
-```powershell
-python "$env:USERPROFILE\.codex\metrics\smoke.py" `
-  --since "$($SmokeStart.ToString('o'))" `
-  --expect controller_astra `
-  --table
-```
-
-正常時は概ね次のようになります。
-
-```text
-[OK] ROOT | gpt-6-luna / medium / v2
-└─ [OK] controller_astra | gpt-6-astra / high / v2
-
-RESULT: PASS
-```
-
-このテストの目的はAstraの配線確認だけです。Astraがさらにagentをspawnした場合は、期待していない追加tokenの原因として扱います。
-
-## 改修時のルール
-
-一般的なbest practiceへ機械的に寄せず、次を変更記録に残します。
-
-- 変更前 / 変更後
-- 変更理由
-- token costへの影響
-- 完遂率への影響
-- rollback条件
-- Smoke Test
-- Metricsによる評価方法
-
-詳細な設計理由と意思決定は[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)と[`docs/DESIGN-DECISIONS.md`](docs/DESIGN-DECISIONS.md)に整理しています。Luna Rootの設計と実装が一時的にずれていた経緯は[`docs/ROUTER-HISTORY.md`](docs/ROUTER-HISTORY.md)、wait/status pollingの設定理由は[`docs/WAIT-POLLING.md`](docs/WAIT-POLLING.md)に記録しています。
+[構成図](docs/ARCHITECTURE.md) ・ [設計判断](docs/DESIGN-DECISIONS.md) ・ [旧構成の履歴](docs/ROUTER-HISTORY.md) ・ [待機方針](docs/WAIT-POLLING.md) ・ [計測](metrics/README.md)

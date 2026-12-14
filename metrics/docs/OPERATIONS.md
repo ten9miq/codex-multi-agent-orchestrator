@@ -46,7 +46,7 @@ python "$env:USERPROFILE\.codex\metrics\smoke.py" --minutes 30 --table
 
 ### Smoke Test が複数 Root を拾う
 
-`--expect` は選択期間に Root が1つであることが前提です。実行直前に `$SmokeStart = Get-Date` を保存し、`--since $SmokeStart.ToString("o")` を使うのが確実です。
+`--expect` は選択期間に Root が1つであることが前提です。複数ある場合は --root-id で対象を指定します。実行直前に `$SmokeStart = Get-Date` を保存し、`--since $SmokeStart.ToString("o")` を使うのが確実です。
 
 ## よく使うコマンド
 
@@ -54,10 +54,10 @@ python "$env:USERPROFILE\.codex\metrics\smoke.py" --minutes 30 --table
 # 直近10分の配線
 python "$env:USERPROFILE\.codex\metrics\smoke.py"
 
-# 時刻以降の厳密な nested 配線検証
+# 時刻以降のExpert呼び出しの検証
 python "$env:USERPROFILE\.codex\metrics\smoke.py" `
   --since $SmokeStart.ToString("o") `
-  --expect controller_sol_scout --table
+  --expect expert --table
 
 # Metrics収集、30日・7日レポート
 python "$env:USERPROFILE\.codex\metrics\collect.py"

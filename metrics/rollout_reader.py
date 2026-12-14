@@ -22,9 +22,10 @@ ROUTE_BY_ROLE = {
     "scout": "SCOUT_LUNA",
     "worker_terra": "WORKER_TERRA",
     "worker_luna": "WORKER_LUNA",
-    "worker_sol": "WORKER_SOL",
+    "worker_astra": "WORKER_ASTRA",
+    "worker_sol": "WORKER_SOL",  # 旧ログ用
     "controller_sol": "CONTROLLER_SOL",
-    "expert": "EXPERT_SOL",
+    "expert": "UNKNOWN",  # 同じ役割名を旧Solと新Astraの両方で使用
     "controller_astra": "CONTROLLER_ASTRA",
 }
 WAIT_TOOLS = {"wait_agent", "list_agents", "wait", "write_stdin"}
@@ -239,6 +240,9 @@ def extract_tool_calls(obj: Any) -> list[tuple[str, str, dict[str, Any]]]:
     for node in walk(obj):
         if not isinstance(node, dict):
             continue
+        # additional_toolsには呼び出しと同名の関数宣言も記録される。
+        if node.get("type") == "function" and "parameters" in node:
+            continue
         name = node.get("name") or node.get("tool")
         if not isinstance(name, str):
             continue
@@ -437,6 +441,7 @@ class SessionSummary:
     model: str = ""
     reasoning_effort: str = ""
     service_tier: str = "UNKNOWN"
+    sandbox_mode: str = "UNKNOWN"
     multi_agent_version: str = ""
     first_timestamp: str = ""
     last_timestamp: str = ""
@@ -459,6 +464,7 @@ def parse_session_summary(path: Path) -> SessionSummary:
     model = ""
     effort = ""
     service_tier = "UNKNOWN"
+    sandbox_modes: set[str] = set()
     mav = ""
     first_timestamp = ""
     last_timestamp = ""
@@ -484,6 +490,9 @@ def parse_session_summary(path: Path) -> SessionSummary:
             is_child, role, parent, task_name = source_metadata(session_meta)
         elif typ == "turn_context":
             turn_context_count += 1
+            sandbox = payload.get("sandbox_policy")
+            mode = sandbox.get("type") if isinstance(sandbox, dict) else None
+            sandbox_modes.add(mode if isinstance(mode, str) else "UNKNOWN")
             value = first_key(payload, "model")
             if isinstance(value, str):
                 model = value
@@ -518,6 +527,7 @@ def parse_session_summary(path: Path) -> SessionSummary:
         model=model,
         reasoning_effort=effort,
         service_tier=service_tier,
+        sandbox_mode=", ".join(sorted(sandbox_modes)) or "UNKNOWN",
         multi_agent_version=mav,
         first_timestamp=first_timestamp,
         last_timestamp=last_timestamp,
@@ -663,7 +673,13 @@ class Turn:
         self.context_usage_pct = usage_pct(self.context_tokens, self.context_window)
         self.context_peak_usage_pct = usage_pct(self.context_peak_tokens, self.context_window)
         if self.agent_role in ROUTE_BY_ROLE:
-            self.route = self.initial_route = self.final_route = ROUTE_BY_ROLE[self.agent_role]
+            role_route = ROUTE_BY_ROLE[self.agent_role]
+            if self.agent_role == "expert":
+                if self.model.startswith("gpt-6.3-astra"):
+                    role_route = "EXPERT_ASTRA"
+                elif self.model.endswith("-sol") or "-sol-" in self.model:
+                    role_route = "EXPERT_SOL"
+            self.route = self.initial_route = self.final_route = role_route
             self.route_source = self.initial_route_source = self.final_route_source = "agent_role"
         elif self.is_root:
             # Rootのモデルやspawnした子のroleはRoot自身の役割を証明しない。
@@ -676,6 +692,10 @@ class Turn:
             self.status = "COMPLETE"
             self.status_source = "completion_event"
         if self.protocol_route:
+            if (self.agent_role == "expert" and self.initial_route == "UNKNOWN"
+                    and self.protocol_route in {"EXPERT_SOL", "EXPERT_ASTRA"}):
+                self.initial_route = self.protocol_route
+                self.initial_route_source = self.route_source
             # 終了時の明示Routeをfinalに適用する。初期Routeは別に観測
             # できていなければUNKNOWNのまま残す。
             self.route = self.final_route = self.protocol_route

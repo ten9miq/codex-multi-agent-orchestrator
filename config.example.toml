@@ -1,21 +1,9 @@
-# Rootで常時使うモデル。routingと軽微なDirect処理を担当する。
-# 未指定時: Codexのmodel catalog / account default。config loaderに固定model値はない。
-model = "gpt-6-luna"
-# Rootの推論 effort。Rootを薄いRouterとして保ち、固定コストを抑える。
-# 未指定時: 選択modelのcatalog default（Lunaのcatalog defaultはmedium）。
-model_reasoning_effort = "medium"
-# 利用可能なcontext windowを明示的に872000 tokensへ広げるoverride。
-# 未指定時のcatalog context_window（モデルの標準値）: 272000 tokens（272K）。
-# catalog max_context_window（configで指定できる上限）: 872000 tokens（872K）。
-# 画面や実効入力領域ではsystem/tool出力用のheadroomが差し引かれるため、表示値が272K未満になる場合がある。
-# 下記はmodel_context_window（config.tomlで指定する実効window）の値。
+# 通常の依頼はRoot自身が完遂する。速度は各役割で個別に指定する。
+model = "gpt-6.3-astra"
+model_reasoning_effort = "high"
 model_context_window = 872000
-# 応答スタイル。Routerの判断と結果統合を簡潔・実務的にする。
-# 未指定時: personalityなし（組み込みのCodex指示を使用）。
 personality = "pragmatic"
-# Root・Scout・Workerを含むLuna系はFast。Sol系とAstraは各agentファイルでStandardを明示する。
-# 未指定時: auto（backend/project設定に応じてtierを選択）。
-service_tier = "fast"
+service_tier = "default"
 
 [features]
 # Fastを選択する機能を有効化。各agentの速度はservice_tierで指定する。
@@ -60,51 +48,21 @@ default_subagent_model = "gpt-6-luna"
 # generic spawnのfallback reasoning effort。
 # 未指定時: spawn元のparent effortを継承（config fieldは未設定）。
 default_subagent_reasoning_effort = "medium"
-# V1 fallback向けの深さ設定。V2のhard enforcementとはみなさず、role instructionとMetricsで構造を担保する。
-# 未指定時: 1（Rootから1層。V2では無視される）。
-max_depth = 2
+# 子からの再委譲は各役割の指示でも禁止する。
+max_depth = 1
 
 [agents.scout]
-# read-heavy探索を担当するLeaf。変更せず、簡潔な証拠を返す。
-# 未指定時: descriptionなし（role名だけでは追加指示を読み込まない）。
-description = "read-heavyなrepository探索を担当し、ファイルを変更せず簡潔な証拠を返すScout。"
-# Scout固有のmodel/effortや委譲禁止ルールを定義するrole file。
-# 未指定時: role固有設定なし（parentのmodel/effortとgeneric設定を使用）。
+description = "大量の読み取りや独立した探索を担当し、根拠を返す。読み取り専用。"
 config_file = "agents/scout.toml"
 
 [agents.worker_luna]
-# 明確なscopeの通常実装を担当するGPT-6 Luna High Worker。
-# 未指定時: descriptionなし（role名だけでは追加指示を読み込まない）。
-description = "通常の明確にscopeされた実装を担当するGPT-6 Luna High Worker。"
-# Worker固有のmodel/effort、検証、結果形式を定義するrole file。
-# 未指定時: role固有設定なし（parentのmodel/effortとgeneric設定を使用）。
+description = "担当範囲と受入条件が明確な通常の実装と検証を担当する。"
 config_file = "agents/worker-luna.toml"
 
-[agents.worker_sol]
-# 難しいが境界の明確な実装を担当するGPT-6.1 Sol High Worker。
-description = "難しいがscopeと受入条件が明確な実装を担当するGPT-6.1 Sol High Worker。"
-config_file = "agents/worker-sol.toml"
-
-[agents.controller_sol]
-# Direct以外の通常依頼を受ける主担当。必要時だけLeafへ委譲する。
-# 未指定時: descriptionなし（role名だけでは追加指示を読み込まない）。
-description = "調査・判断・実装・検証を完遂するGPT-6.1 Sol Highの標準Controller。"
-# Solの委譲ルール、Leaf選択、escalation protocolを定義するrole file。
-# 未指定時: role固有設定なし（parentのmodel/effortとgeneric設定を使用）。
-config_file = "agents/controller-sol.toml"
+[agents.worker_astra]
+description = "GPT-6.3 Astra Highで、難しい局所判断を伴う独立した実装と検証を担当する。"
+config_file = "agents/worker-astra.toml"
 
 [agents.expert]
-# Controller配下で使うSol XHighの局所分析・correctness review用のLeaf。
-# 未指定時: descriptionなし（role名だけでは追加指示を読み込まない）。
-description = "難しい局所分析、correctness、security、reviewを担当するHigh-effort specialist。"
-# Expert固有のread-only方針と結果形式を定義するrole file。
-# 未指定時: role固有設定なし（parentのmodel/effortとgeneric設定を使用）。
+description = "GPT-6.3 Astra XHighによる難しい局所分析と重要な独立レビュー。読み取り専用。"
 config_file = "agents/expert.toml"
-
-[agents.controller_astra]
-# 最難関・高リスクのbounded escalation先。常用せず必要時だけ起動する。
-# 未指定時: descriptionなし（role名だけでは追加指示を読み込まない）。
-description = "最難関architecture、debug、高リスク作業を担当するfrontier Controller。"
-# Astraの高コスト作業、Leaf選択、完遂条件を定義するrole file。
-# 未指定時: role固有設定なし（parentのmodel/effortとgeneric設定を使用）。
-config_file = "agents/controller-astra.toml"

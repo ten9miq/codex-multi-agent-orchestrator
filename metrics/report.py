@@ -577,7 +577,7 @@ def main() -> int:
     sol_astra = sum(effective_route(row) == "CONTROLLER_ASTRA" for row in sol_controller)
     escalated = sum((row.get("escalation_count", 0) or 0) >= 1 for row in roots)
 
-    print("\n■ 昇格")
+    print("\n■ 昇格（旧構成）")
     print(
         f"  Luna Worker → Sol            {fmt_pct(pct(luna_sol, len(luna_worker))):>10}"
         f"  ({luna_sol}/{len(luna_worker)})"

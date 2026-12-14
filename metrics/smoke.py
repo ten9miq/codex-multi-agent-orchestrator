@@ -13,23 +13,14 @@ from typing import Iterable
 
 from rollout_reader import SessionSummary, parse_session_summary, parse_ts
 
+ROOT_PROFILE = ("gpt-6.3-astra", "high", "v2", "standard")
 ROLE_PROFILES = {
-    "scout": ("gpt-6-luna", "medium", "v2", "fast", True),
-    "worker_luna": ("gpt-6-luna", "high", "v2", "fast", True),
-    "worker_sol": ("gpt-6.1-sol", "high", "v2", "standard", True),
-    "controller_sol": ("gpt-6.1-sol", "high", "v2", "standard", False),
-    "expert": ("gpt-6.1-sol", "xhigh", "v2", "standard", True),
-    "controller_astra": ("gpt-6-astra", "high", "v2", "standard", False),
+    "scout": ("gpt-6-luna", "medium", "v2", "fast"),
+    "worker_luna": ("gpt-6-luna", "high", "v2", "fast"),
+    "worker_astra": ("gpt-6.3-astra", "high", "v2", "standard"),
+    "expert": ("gpt-6.3-astra", "xhigh", "v2", "standard"),
 }
-EXPECT_CHOICES = (
-    "root",
-    "scout",
-    "worker_luna",
-    "worker_sol",
-    "controller_sol",
-    "controller_sol_scout",
-    "controller_astra",
-)
+EXPECT_CHOICES = ("root", *ROLE_PROFILES, "workers")
 
 
 def parse_since(value: str) -> datetime:
@@ -99,42 +90,24 @@ def validate_profile(
     if record.turn_context_count == 0:
         issues.append("turn_context が見つかりません")
 
-    if is_root:
-        expected = ("gpt-6-luna", "medium", "v2", "fast")
+    expected = ROOT_PROFILE if is_root else ROLE_PROFILES.get(record.agent_role)
+    name = "Root" if is_root else record.agent_role
+    if is_root and record.is_child:
+        issues.append("子の親セッションが対象内にありません")
+    if expected is None:
+        issues.append(f"未知の agent_role: {name}")
+    else:
         actual = (record.model, record.reasoning_effort, record.multi_agent_version, record.service_tier)
         labels = ("model", "effort", "multi_agent_version", "service_tier")
         for label, exp, got in zip(labels, expected, actual):
             if got != exp:
-                issues.append(
-                    f"Root {label}: 期待値={exp}, 実効値={got or '<missing>'}"
-                )
-    else:
-        if not record.agent_role:
-            issues.append("agent_role がありません")
-        elif record.agent_role not in ROLE_PROFILES:
-            issues.append(f"未知の agent_role: {record.agent_role}")
-        else:
-            model, effort, mav, service_tier, leaf = ROLE_PROFILES[record.agent_role]
-            for label, exp, got in (
-                ("model", model, record.model),
-                ("effort", effort, record.reasoning_effort),
-                ("multi_agent_version", mav, record.multi_agent_version),
-                ("service_tier", service_tier, record.service_tier),
-            ):
-                if got != exp:
-                    issues.append(
-                        f"{record.agent_role} {label}: 期待値={exp}, 実効値={got or '<missing>'}"
-                    )
-            if leaf and child_count:
-                issues.append(
-                    f"{record.agent_role} はLeafですが、child agentが {child_count} 体あります"
-                )
-
-    if depth > 2:
-        issues.append(
-            f"agent階層が深すぎます: depth={depth}。"
-            "想定上限は Root -> Controller -> Leaf です"
-        )
+                issues.append(f"{name} {label}: 期待値={exp}, 実効値={got or '<missing>'}")
+    if record.agent_role in {"scout", "expert"} and record.sandbox_mode != "read-only":
+        issues.append(f"{name} sandbox: 読み取り専用を確認できません（{record.sandbox_mode}）。親の権限を確認してください")
+    if not is_root and child_count:
+        issues.append(f"{name} が子を起動しています: {child_count} 体")
+    if depth > 1:
+        issues.append(f"Rootからの深さが1を超えています: depth={depth}")
 
     # 書き込み中JSONLの末尾1行が不完全なのは通常起こり得る。
     if record.json_errors > 1:
@@ -175,35 +148,11 @@ def shape_issues(
     root_children = children.get(root.session_id, [])
     roles = [item.agent_role for item in root_children]
 
-    if expect == "root":
-        if root_children:
-            issues.append(f"Rootのみを期待しましたが、child roleがあります: {roles}")
-    elif expect == "scout":
-        if roles != ["scout"]:
-            issues.append(f"期待: Root -> scout、実際のRoot child: {roles}")
-    elif expect == "worker_luna":
-        if roles != ["worker_luna"]:
-            issues.append(f"期待: Root -> worker_luna、実際のRoot child: {roles}")
-    elif expect == "worker_sol":
-        if roles != ["worker_sol"]:
-            issues.append(f"期待: Root -> worker_sol、実際のRoot child: {roles}")
-    elif expect == "controller_sol":
-        if roles != ["controller_sol"]:
-            issues.append(f"期待: Root -> controller_sol、実際のRoot child: {roles}")
-    elif expect == "controller_astra":
-        if roles != ["controller_astra"]:
-            issues.append(f"期待: Root -> controller_astra、実際のRoot child: {roles}")
-    elif expect == "controller_sol_scout":
-        if roles != ["controller_sol"]:
-            issues.append(f"期待: Root -> controller_sol、実際のRoot child: {roles}")
-        else:
-            controller = root_children[0]
-            nested = children.get(controller.session_id, [])
-            nested_roles = [item.agent_role for item in nested]
-            if nested_roles != ["scout"]:
-                issues.append(
-                    f"期待: controller_sol -> scout、実際のController child: {nested_roles}"
-                )
+    expected = [] if expect == "root" else [expect]
+    if expect == "workers":
+        expected = ["worker_astra", "worker_luna"]
+    if sorted(role or "" for role in roles) != expected:
+        issues.append(f"期待するRoot直下の役割: {expected}、実際: {roles}")
 
     return issues
 
@@ -231,7 +180,7 @@ def print_tree(
         print(
             f"{prefix}{branch}[{status}] {role} | "
             f"{record.model or '<missing>'} / {record.reasoning_effort or '<missing>'} / "
-            f"{record.multi_agent_version or '<missing>'} / {record.service_tier} | id={short_id(record.session_id)}{task}"
+            f"{record.multi_agent_version or '<missing>'} / {record.service_tier} | sandbox={record.sandbox_mode} | id={short_id(record.session_id)}{task}"
         )
         if show_context:
             print(f"{prefix}   Context: {format_context(record)}")
@@ -366,9 +315,10 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "期待する配線形状を厳密チェックする。"
-            "例: controller_sol_scout = Root -> controller_sol -> scout"
+            "例: expert はExpert単独、workers はLunaとAstra各1体"
         ),
     )
+    parser.add_argument("--root-id", help="指定した新規Rootとその子孫だけを検証する。")
     return parser
 
 
@@ -413,6 +363,22 @@ def main() -> int:
     ignored_records = [record for record in records if not is_orchestrator_record(record)]
     records = [record for record in records if is_orchestrator_record(record)]
 
+    if args.root_id:
+        if not any(r.session_id == args.root_id and not r.is_child for r in records):
+            print("指定したRootが対象期間にありません。", file=sys.stderr)
+            return 2
+        branches = child_map(records)
+        selected = {args.root_id}
+        pending = [args.root_id]
+        while pending:
+            for child in branches.get(pending.pop(), []):
+                if child.session_id not in selected:
+                    selected.add(child.session_id)
+                    pending.append(child.session_id)
+        records = [r for r in records if r.session_id in selected]
+    if not records:
+        print("検証可能なセッションがありません。", file=sys.stderr)
+        return 2
     by_id = {record.session_id: record for record in records}
     children = child_map(records)
     roots = find_roots(records, by_id)
