@@ -86,6 +86,11 @@ class ContextObservabilityTests(unittest.TestCase):
             self.assertEqual(parse_session_summary(path).service_tier, "standard")
             self.assertEqual(parse_rollout_turns(path)[0].service_tier, "standard")
             self.assertEqual(smoke.validate_profile(parse_session_summary(path), is_root=True, depth=0, child_count=0), [])
+            values[1]["payload"]["service_tier"] = "priority"
+            write_rollout(path, values)
+            self.assertEqual(parse_session_summary(path).service_tier, "fast")
+            self.assertTrue(any("service_tier" in issue for issue in smoke.validate_profile(
+                parse_session_summary(path), is_root=True, depth=0, child_count=0)))
             values[1]["payload"].pop("service_tier")
             write_rollout(path, values)
             self.assertEqual(parse_rollout_turns(path)[0].service_tier, "UNKNOWN")

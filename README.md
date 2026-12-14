@@ -10,6 +10,8 @@ GPT-6.3 Astra が通常の調査・実装・検証を直接担当します。独
 | worker_astra | GPT-6.3 Astra | high | Standard | 難しい独立実装 |
 | expert | GPT-6.3 Astra | xhigh | Standard | 読み取り専用の独立レビュー・原因分析 |
 
+表の速度は各TOMLの指定値です。[子エージェントの速度はRootの設定を継承します](https://learn.chatgpt.com/docs/agent-configuration/subagents)。LunaのFast指定は将来の個別指定に備えて残しており、既定のRootではStandardが適用されます。
+
 ## 読み取り専用での利用
 
 ScoutとExpertには変更を禁止しています。[Codexの権限仕様](https://learn.chatgpt.com/docs/agent-configuration/subagents#approvals-and-sandbox-controls)により、子は親の実効権限を継承します。書き込みを技術的に禁止する場合は、親も読み取り専用で起動します。例として `codex exec --sandbox read-only "expert で指定した差分をレビューしてください"` が使えます。書き込み可能な親の下では子の指示による制約です。

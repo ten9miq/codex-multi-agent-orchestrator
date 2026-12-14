@@ -8,7 +8,15 @@
 
 分類・引き継ぎの重複を減らすため、自動振り分けと段階的な昇格を廃止しました。独立性や並列化に効果がある場合に限り4役へ委譲します。重要なレビューではAstra XHighに新しい文脈で反例やリスクの検証を依頼します。通常の依頼に二重レビューを課しません。
 
+Root、Worker Astra、ExpertにはStandardを指定します。ScoutとWorker Lunaには将来の個別指定に備えてFastの指定を残します。現行の子エージェントはRootの速度設定を継承するため、個別の指定が適用されたとはみなしません。
+
 以下は変更前の記録です。現在の動作は[構成図](ARCHITECTURE.md)を参照してください。
+
+## 2026-10-03: allStandard baseline
+
+Rootと全active roleを `service_tier = "default"` に統一します。model・effort・872K windowは維持し、archived Terraは再登録しません。`fast_mode = true` は選択機能を残すだけでFast要求ではありません。設定の静的検証は実際のrequest tierの証明ではなく、速度・利用枠への効果も未実測です。
+
+以下の2026-10-01節は変更前の判断記録です。Fast設定はこのallStandard方針で置き換えます。
 
 ## 2026-10-01: 薄いLuna Routerと6.1 Sol主担当
 
